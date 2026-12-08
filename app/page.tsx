@@ -1585,11 +1585,11 @@ export default function HomePage({
 
         {/* Footer */}
         <footer className="w-full bg-surface-container-low shadow-[0_-1px_8px_rgba(0,0,0,0.03)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-outline-variant/25">
-              {/* Brand & Hotline */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 pb-10 border-b border-outline-variant/25">
+              {/* Brand & Chamber Portal */}
+              <div className="flex flex-col gap-3.5 max-w-[270px]">
+                <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary shrink-0">
                     <svg
                       width="18"
@@ -1610,46 +1610,41 @@ export default function HomePage({
                       <circle cx="8.2" cy="7.2" r="1.7" fill="currentColor" />
                     </svg>
                   </div>
-                  <span className="text-base text-primary font-bold">
+                  <span className="text-base text-primary font-bold tracking-tight">
                     QueuePulse
                   </span>
                 </div>
-                <p className="text-xs text-on-surface-variant leading-relaxed">
+                <p className="text-[13px] text-on-surface-variant leading-relaxed">
                   {t(
-                    'Smart waiting room triage & OPD queue engine designed specifically for polyclinics, diagnostic centers, and individual specialist chambers across Bangladesh.',
-                    'বাংলাদেশের পলিক্লিনিক, ডায়াগনস্টিক সেন্টার এবং বিশেষজ্ঞ ডাক্তারদের চেম্বারের জন্য বিশেষভাবে তৈরি স্মার্ট ওয়েটিং রুম ও সিরিয়াল সিস্টেম।',
+                    "Smart waiting room triage & live serial wait-time predictor designed for doctors' chambers and clinics across Bangladesh.",
+                    'বাংলাদেশের ডাক্তারদের চেম্বার ও ক্লিনিকের জন্য তৈরি স্মার্ট ওয়েটিং রুম ও লাইভ সিরিয়াল অপেক্ষার সময় পূর্বাভাস সিস্টেম।',
                   )}
                 </p>
-                <div className="flex flex-col gap-0.5 mt-1">
+                <div className="flex flex-col gap-1 mt-1">
                   <span className="text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
-                    {t(
-                      'DHAKA CHAMBER SUPPORT HOTLINE',
-                      'ঢাকা চেম্বার সাপোর্ট হটলাইন',
-                    )}
+                    {t('CHAMBER PORTAL', 'চেম্বার পোর্টাল')}
                   </span>
                   <a
-                    href="tel:+8801912345678"
-                    className="font-mono text-lg font-bold text-primary hover:text-primary-container transition-colors"
+                    href="/sign-in"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate?.('/sign-in');
+                    }}
+                    className="font-mono text-[13px] font-bold text-primary hover:text-primary-container transition-colors w-fit"
                   >
-                    {t('+880 1912-345678', '+৮৮০ ১৯১২-৩৪৫৬৭৮')}
+                    {t('Open Receptionist Login', 'রিসেপশনিস্ট লগইন খুলুন')}
                   </a>
-                  <span className="text-xs text-on-surface-variant">
-                    {t(
-                      'Sat – Thu: 8:00 AM – 10:00 PM (BST)',
-                      'শনি – বৃহঃ: সকাল ৮:০০ – রাত ১০:০০ (বাংলাদেশ সময়)',
-                    )}
-                  </span>
                 </div>
               </div>
 
-              {/* Product & Solutions */}
-              <div className="flex flex-col gap-2">
-                <h3 className="text-sm text-on-surface font-semibold">
-                  {t('Product & Solutions', 'পণ্য ও সমাধান')}
+              {/* Product & Features */}
+              <div className="flex flex-col gap-3">
+                <h3 className="text-sm text-on-surface font-bold">
+                  {t('Product & Features', 'পণ্য ও বৈশিষ্ট্যসমূহ')}
                 </h3>
                 <nav
                   aria-label={t('Product links', 'পণ্যের লিংকসমূহ')}
-                  className="flex flex-col gap-1"
+                  className="flex flex-col gap-2"
                 >
                   <a
                     href="#how-it-works-section"
@@ -1657,19 +1652,19 @@ export default function HomePage({
                       e.preventDefault();
                       scrollToSection('how-it-works-section');
                     }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
                   >
-                    {t('Doctor Chamber Display', 'ডাক্তার চেম্বার ডিসপ্লে')}
+                    {t('QR Token Slips', 'QR টোকেন স্লিপ')}
                   </a>
                   <a
-                    href="#for-chambers"
+                    href="#patient-lookup"
                     onClick={(e) => {
                       e.preventDefault();
-                      scrollToSection('for-chambers');
+                      scrollToSection('patient-lookup');
                     }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
                   >
-                    {t('Multi-Doctor Polyclinics', 'মাল্টি-ডক্টর পলিক্লিনিক')}
+                    {t('Low-Bandwidth Patient View', 'লো-ব্যান্ডউইথ রোগীর ভিউ')}
                   </a>
                   <a
                     href="#live-demo"
@@ -1677,9 +1672,9 @@ export default function HomePage({
                       e.preventDefault();
                       scrollToSection('live-demo');
                     }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
                   >
-                    {t('Patient SMS Token Alert', 'রোগীর SMS টোকেন অ্যালার্ট')}
+                    {t('Interactive Sync Demo', 'ইন্টারেক্টিভ সিঙ্ক ডেমো')}
                   </a>
                   <a
                     href="#faq-section"
@@ -1687,109 +1682,88 @@ export default function HomePage({
                       e.preventDefault();
                       scrollToSection('faq-section');
                     }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
                   >
-                    {t('Bangla Audio Announcement', 'বাংলা অডিও অ্যানাউন্সমেন্ট')}
+                    {t('Bangla & English Support', 'বাংলা ও ইংরেজি সাপোর্ট')}
                   </a>
                 </nav>
               </div>
 
-              {/* Locations & Chambers */}
-              <div className="flex flex-col gap-2">
-                <h3 className="text-sm text-on-surface font-semibold">
-                  {t('Locations & Chambers', 'অবস্থান ও চেম্বারসমূহ')}
+              {/* Target Chambers */}
+              <div className="flex flex-col gap-3">
+                <h3 className="text-sm text-on-surface font-bold">
+                  {t('Target Chambers', 'উপযোগী চেম্বারসমূহ')}
                 </h3>
-                <div className="flex flex-col gap-2 text-xs text-on-surface-variant">
+                <div className="flex flex-col gap-2 text-[13px] text-on-surface-variant">
                   <span>
-                    {t(
-                      'Dhanmondi Medical Zone, Dhaka',
-                      'ধানমন্ডি মেডিকেল জোন, ঢাকা',
-                    )}
+                    {t('Independent Doctor Chambers', 'স্বতন্ত্র ডাক্তার চেম্বার')}
                   </span>
                   <span>
-                    {t(
-                      'Panthapath & Green Road Chambers',
-                      'পান্থপথ ও গ্রিন রোড চেম্বারসমূহ',
-                    )}
+                    {t('Outpatient Polyclinics', 'আউটপেশেন্ট পলিক্লিনিক')}
                   </span>
                   <span>
-                    {t(
-                      'Chittagong Medical College Hub',
-                      'চট্টগ্রাম মেডিকেল কলেজ হাব',
-                    )}
+                    {t('Dental & Specialty Practices', 'ডেন্টাল ও বিশেষজ্ঞ চেম্বার')}
                   </span>
                   <span>
-                    {t(
-                      'Sylhet & Rajshahi Diagnostic Centers',
-                      'সিলেট ও রাজশাহী ডায়াগনস্টিক সেন্টার',
-                    )}
+                    {t('Small Consultation Clinics', 'ছোট কনসালটেশন ক্লিনিক')}
                   </span>
                 </div>
               </div>
 
-              {/* Trust & Compliance */}
-              <div className="flex flex-col gap-2">
-                <h3 className="text-sm text-on-surface font-semibold">
-                  {t('Trust & Compliance', 'বিশ্বস্ততা ও সুরক্ষা')}
+              {/* Trust & Access */}
+              <div className="flex flex-col gap-3">
+                <h3 className="text-sm text-on-surface font-bold">
+                  {t('Trust & Access', 'বিশ্বস্ততা ও অ্যাক্সেস')}
                 </h3>
                 <nav
-                  aria-label={t('Trust and compliance links', 'নিরাপত্তা ও নীতিমালা লিংক')}
-                  className="flex flex-col gap-1"
+                  aria-label={t('Trust and access links', 'বিশ্বস্ততা ও অ্যাক্সেস লিংক')}
+                  className="flex flex-col gap-2"
                 >
-                  <a
-                    href="#faq-section"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('faq-section');
-                    }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
-                  >
-                    {t(
-                      'Privacy Notice & Data Security',
-                      'গোপনীয়তা নীতি ও তথ্য সুরক্ষা',
-                    )}
-                  </a>
-                  <a
-                    href="#faq-section"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('faq-section');
-                    }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
-                  >
-                    {t('Chamber Service Agreement', 'চেম্বার সেবা চুক্তি')}
-                  </a>
-                  <a
-                    href="tel:+8801912345678"
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
-                  >
-                    {t('On-Site Hardware Installation', 'অন-সাইট হার্ডওয়্যার ইনস্টলেশন')}
-                  </a>
                   <a
                     href="/sign-in"
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigate?.('/sign-in');
                     }}
-                    className="text-xs text-on-surface-variant hover:text-primary transition-colors py-1"
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
                   >
-                    {t('Staff Authentication Portal', 'স্টাফ লগইন পোর্টাল')}
+                    {t('Staff Sign In', 'স্টাফ সাইন ইন')}
+                  </a>
+                  <a
+                    href="/sign-up"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate?.('/sign-up');
+                    }}
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
+                  >
+                    {t('Create Chamber Account', 'চেম্বার অ্যাকাউন্ট তৈরি করুন')}
+                  </a>
+                  <a
+                    href="/q"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate?.('/q');
+                    }}
+                    className="text-[13px] text-on-surface-variant hover:text-primary transition-colors w-fit"
+                  >
+                    {t('Public Token Lookup Guard', 'পাবলিক টোকেন যাচাই')}
                   </a>
                 </nav>
               </div>
             </div>
 
-            <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-on-surface-variant text-xs">
+            <div className="pt-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-on-surface-variant text-xs">
               <p>
                 {t(
-                  '© 2025 QueuePulse Bangladesh. All Rights Reserved.',
-                  '© ২০২৫ কিউপালস বাংলাদেশ। সর্বস্বত্ব সংরক্ষিত।',
+                  'QueuePulse — Smart Live Serial & Wait-Time Predictor (SE 331 Capstone)',
+                  'কিউপালস — স্মার্ট লাইভ সিরিয়াল ও অপেক্ষার সময় পূর্বাভাস (SE 331 ক্যাপস্টোন)',
                 )}
               </p>
-              <p className="text-[11px]">
+              <p>
                 {t(
-                  'Designed for High-Throughput Waiting Rooms & Doctor Chambers in Bangladesh',
-                  'বাংলাদেশের ব্যস্ত ডাক্তার চেম্বার ও ওয়েটিং রুমের জন্য বিশেষভাবে নির্মিত',
+                  'Designed for Doctor Chambers & Clinics in Bangladesh',
+                  'বাংলাদেশের ডাক্তার চেম্বার ও ক্লিনিকের জন্য নির্মিত',
                 )}
               </p>
             </div>

@@ -54,10 +54,27 @@ export const UndoLastActionResponseSchema = z.strictObject({
 });
 export type UndoLastActionResponse = z.infer<typeof UndoLastActionResponseSchema>;
 
-export const AddMemberInputSchema = z.strictObject({
+export const StaffInviteEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address.')
+  .max(254, 'Email address is too long.');
+
+export const AddMemberByEmailInputSchema = z.strictObject({
+  email: StaffInviteEmailSchema,
+  role: OrgRoleSchema.default('receptionist'),
+});
+
+export const AddMemberByUserIdInputSchema = z.strictObject({
   userId: UuidSchema,
   role: OrgRoleSchema.default('receptionist'),
 });
+
+export const AddMemberInputSchema = z.union([
+  AddMemberByEmailInputSchema,
+  AddMemberByUserIdInputSchema,
+]);
 export type AddMemberInput = z.input<typeof AddMemberInputSchema>;
 export type AddMemberParsedInput = z.infer<typeof AddMemberInputSchema>;
 
@@ -67,6 +84,8 @@ export const AddMemberResponseSchema = z.strictObject({
   user_id: UuidSchema,
   role: OrgRoleSchema,
   created_at: z.string(),
+  email: z.string().email().optional(),
+  invited: z.boolean().optional(),
 });
 export type AddMemberResponse = z.infer<typeof AddMemberResponseSchema>;
 

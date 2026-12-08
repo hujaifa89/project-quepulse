@@ -640,8 +640,29 @@ export function createDevMockSessionController() {
       if (!org) {
         throw new ApiClientError('NOT_FOUND', 404, 'Organization not found.');
       }
+      const normalizedEmail =
+        'email' in input ? input.email.trim().toLowerCase() : undefined;
+      const targetUserId =
+        'userId' in input
+          ? input.userId
+          : (() => {
+              let h1 = 0x811c9dc5;
+              let h2 = 0x9e3779b1;
+              const src = normalizedEmail ?? '';
+              for (let i = 0; i < src.length; i += 1) {
+                h1 = Math.imul(h1 ^ src.charCodeAt(i), 0x01000193) >>> 0;
+                h2 = Math.imul(h2 ^ (src.charCodeAt(i) + i), 0x85ebca6b) >>> 0;
+              }
+              const p1 = h1.toString(16).padStart(8, '0');
+              const p2 = h2.toString(16).padStart(8, '0');
+              const p3 = ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0');
+              const p4 = (Math.imul(h1, 31) ^ h2) >>> 0;
+              const p4Hex = p4.toString(16).padStart(8, '0');
+              return `${p1}-${p2.slice(0, 4)}-4${p2.slice(5, 8)}-8${p3.slice(1, 4)}-${p3.slice(4, 8)}${p4Hex}`;
+            })();
+
       const members = membersByOrg.get(orgId) ?? [];
-      const existing = members.find((m) => m.user_id === input.userId);
+      const existing = members.find((m) => m.user_id === targetUserId);
       if (existing) {
         return {
           added: false,
@@ -649,21 +670,23 @@ export function createDevMockSessionController() {
           user_id: existing.user_id,
           role: existing.role,
           created_at: existing.created_at,
+          ...(normalizedEmail ? { email: normalizedEmail, invited: false } : {}),
         };
       }
       const createdAt = new Date().toISOString();
       const role: OrgRole = input.role ?? 'receptionist';
-      members.push({ user_id: input.userId, role, created_at: createdAt });
+      members.push({ user_id: targetUserId, role, created_at: createdAt });
       membersByOrg.set(orgId, members);
       recordAudit(orgId, 'member.add', {
-        details: { user_id: input.userId, role },
+        details: { user_id: targetUserId, role, ...(normalizedEmail ? { email: normalizedEmail } : {}) },
       });
       return {
         added: true,
         org_id: orgId,
-        user_id: input.userId,
+        user_id: targetUserId,
         role,
         created_at: createdAt,
+        ...(normalizedEmail ? { email: normalizedEmail, invited: true } : {}),
       };
     },
 

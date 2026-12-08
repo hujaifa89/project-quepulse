@@ -40,7 +40,7 @@ import { Toast } from '../../components/ui/toast';
 import { ApiClientError } from '../../lib/api-client';
 import { UuidSchema, type OrgRole } from '../../lib/contracts/common';
 import {
-  AddMemberInputSchema,
+  AddMemberByEmailInputSchema,
   type AddMemberResponse,
 } from '../../lib/contracts/p1';
 import { RequireStaffAuth } from '../auth/RequireStaffAuth';
@@ -153,16 +153,15 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
   const [printerWidth, setPrinterWidth] = useState<ThermalPaperWidth>('58mm');
   const [autoCut, setAutoCut] = useState<boolean>(true);
 
-  // Team invite form (BE-7 POST /api/orgs/:id/members)
+  // Team invite form (POST /api/orgs/:id/members by email)
   const [targetOrgId, setTargetOrgId] = useState('');
-  const [orgIdError, setOrgIdError] = useState<string | null>(null);
-  const [memberUserId, setMemberUserId] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<OrgRole>('receptionist');
   const [memberError, setMemberError] = useState<string | null>(null);
   const [confirmInviteOpen, setConfirmInviteOpen] = useState(false);
   const [pendingInvite, setPendingInvite] = useState<{
     orgId: string;
-    userId: string;
+    email: string;
     role: OrgRole;
   } | null>(null);
   const [linkedMembers, setLinkedMembers] = useState<AddMemberResponse[]>([]);
@@ -175,7 +174,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
   // Feedback & state
   const [submitting, setSubmitting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [copiedField, setCopiedField] = useState<'user' | 'org' | null>(null);
+  const [copiedField, setCopiedField] = useState<'user' | 'org' | 'email' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeSub, setNoticeSub] = useState<string | null>(null);
@@ -350,7 +349,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
     setSpecialties((prev) => prev.filter((item) => item !== tag));
   };
 
-  const handleCopy = async (value: string, field: 'user' | 'org') => {
+  const handleCopy = async (value: string, field: 'user' | 'org' | 'email') => {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(value);
@@ -374,32 +373,33 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
     setError(null);
     setNotice(null);
     setNoticeSub(null);
-    setOrgIdError(null);
     setMemberError(null);
 
     const parsedOrgId = UuidSchema.safeParse(targetOrgId.trim());
     if (!parsedOrgId.success) {
-      setOrgIdError(
-        t('Enter a valid Organization UUID.', 'সঠিক অর্গানাইজেশন UUID দিন।'),
+      setMemberError(
+        t(
+          'No active chamber selected. Please refresh or finish chamber setup.',
+          'কোনো সক্রিয় চেম্বার পাওয়া যায়নি। অনুগ্রহ করে পেজ রিলোড করুন বা চেম্বার সেটআপ সম্পন্ন করুন।',
+        ),
       );
       return;
     }
 
-    const parsedInput = AddMemberInputSchema.safeParse({
-      userId: memberUserId.trim(),
+    const parsedInput = AddMemberByEmailInputSchema.safeParse({
+      email: memberEmail.trim(),
       role: memberRole,
     });
     if (!parsedInput.success) {
       setMemberError(
-        parsedInput.error.issues[0]?.message ??
-          t('Enter a valid Staff User UUID.', 'সঠিক স্টাফ ইউজার UUID দিন।'),
+        t('Enter a valid email address.', 'সঠিক ইমেইল ঠিকানা দিন।'),
       );
       return;
     }
 
     setPendingInvite({
       orgId: parsedOrgId.data,
-      userId: parsedInput.data.userId,
+      email: parsedInput.data.email,
       role: parsedInput.data.role,
     });
     setConfirmInviteOpen(true);
@@ -413,29 +413,41 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
     setNoticeSub(null);
 
     try {
+      const invitedEmail = pendingInvite.email;
       const res = await auth.apiClient.addMember(pendingInvite.orgId, {
-        userId: pendingInvite.userId,
+        email: invitedEmail,
         role: pendingInvite.role,
       });
+      const memberRecord: AddMemberResponse = {
+        ...res,
+        email: res.email ?? invitedEmail,
+      };
       setConfirmInviteOpen(false);
       setPendingInvite(null);
-      setMemberUserId('');
+      setMemberEmail('');
       setLinkedMembers((prev) => [
-        res,
+        memberRecord,
         ...prev.filter(
           (item) =>
-            !(item.org_id === res.org_id && item.user_id === res.user_id),
+            !(item.org_id === memberRecord.org_id && item.user_id === memberRecord.user_id),
         ),
       ]);
+      const displayEmail = memberRecord.email ?? invitedEmail;
+      const roleBn = memberRecord.role === 'owner' ? 'মালিক' : 'রিসেপশনিস্ট';
       showToastNotice(
-        res.added
-          ? t(
-              `Linked user ${res.user_id} as ${res.role}.`,
-              `ব্যবহারকারী ${res.user_id}-কে ${res.role === 'owner' ? 'মালিক' : 'রিসেপশনিস্ট'} হিসেবে যুক্ত করা হয়েছে।`,
-            )
+        memberRecord.added
+          ? memberRecord.invited
+            ? t(
+                `Invitation sent to ${displayEmail} as ${memberRecord.role}.`,
+                `${displayEmail}-এ ${roleBn} হিসেবে আমন্ত্রণ পাঠানো হয়েছে।`,
+              )
+            : t(
+                `Granted ${memberRecord.role} access to ${displayEmail}.`,
+                `${displayEmail}-কে ${roleBn} অ্যাক্সেস দেওয়া হয়েছে।`,
+              )
           : t(
-              `User ${res.user_id} is already linked to this chamber (${res.role}).`,
-              `ব্যবহারকারী ${res.user_id} ইতিমধ্যেই এই চেম্বারে যুক্ত আছেন (${res.role === 'owner' ? 'মালিক' : 'রিসেপশনিস্ট'})।`,
+              `${displayEmail} already has access to this chamber (${memberRecord.role}).`,
+              `${displayEmail} ইতিমধ্যেই এই চেম্বারে যুক্ত আছেন (${roleBn})।`,
             ),
       );
     } catch (err) {
@@ -444,15 +456,15 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
       if (err instanceof ApiClientError && err.code === 'NOT_FOUND') {
         setError(
           t(
-            'Unable to link team member. Only organization owners can add members, and both the organization and staff user account must exist.',
-            'স্টাফ সদস্য যুক্ত করা যায়নি। কেবল চেম্বারের মালিক নতুন সদস্য যুক্ত করতে পারেন এবং অর্গানাইজেশন ও স্টাফ অ্যাকাউন্ট দুটিই থাকতে হবে।',
+            'Unable to invite staff member. Only organization owners can add members to this chamber.',
+            'স্টাফ সদস্যকে আমন্ত্রণ জানানো যায়নি। কেবল চেম্বারের মালিক নতুন সদস্য যুক্ত করতে পারেন।',
           ),
         );
       } else {
         setError(
           err instanceof Error
             ? err.message
-            : t('Unable to link team member.', 'স্টাফ সদস্য যুক্ত করা যায়নি।'),
+            : t('Unable to invite staff member.', 'স্টাফ সদস্যকে আমন্ত্রণ জানানো যায়নি।'),
         );
       }
     } finally {
@@ -1675,87 +1687,104 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      {auth.user?.id ? (
+                      {auth.user?.email ? (
                         <button
                           type="button"
-                          onClick={() => void handleCopy(auth.user!.id, 'user')}
+                          onClick={() => void handleCopy(auth.user!.email!, 'email')}
                           className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-container whitespace-nowrap transition-colors cursor-pointer"
                         >
                           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
-                            {copiedField === 'user'
+                            {copiedField === 'email'
                               ? t('Copied', 'কপি হয়েছে')
-                              : t('Copy UUID', 'UUID কপি')}
+                              : t('Copy Email', 'ইমেইল কপি')}
                           </span>
                         </button>
                       ) : null}
                     </td>
                   </tr>
 
-                  {/* Newly Linked Team Members in This Session */}
-                  {linkedMembers.map((member) => (
-                    <tr
-                      key={`${member.org_id}:${member.user_id}`}
-                      className="hover:bg-surface-container-low/60 transition-colors"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant text-xs font-bold flex items-center justify-center shrink-0">
-                            {member.role === 'owner' ? 'OW' : 'RC'}
+                  {/* Newly Invited / Linked Team Members in This Session */}
+                  {linkedMembers.map((member) => {
+                    const memberLabel = member.email ?? member.user_id;
+                    const memberInitials = member.email
+                      ? member.email.slice(0, 2).toUpperCase()
+                      : member.role === 'owner'
+                        ? 'OW'
+                        : 'RC';
+                    return (
+                      <tr
+                        key={`${member.org_id}:${member.user_id}`}
+                        className="hover:bg-surface-container-low/60 transition-colors"
+                      >
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-surface-container text-on-surface-variant text-xs font-bold flex items-center justify-center shrink-0">
+                              {memberInitials}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-on-surface break-all">
+                                {memberLabel}
+                              </p>
+                              <p className="text-[11px] text-on-surface-variant">
+                                {member.invited
+                                  ? t(
+                                      'Invited via email',
+                                      'ইমেইলের মাধ্যমে আমন্ত্রিত',
+                                    )
+                                  : t(
+                                      'Access granted via email',
+                                      'ইমেইলের মাধ্যমে অ্যাক্সেস যুক্ত',
+                                    )}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-on-surface break-all">
-                              {member.user_id}
-                            </p>
-                            <p className="text-[11px] text-on-surface-variant">
-                              {t(
-                                'Linked via Staff Auth UUID',
-                                'স্টাফ UUID-এর মাধ্যমে যুক্ত',
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <span
-                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                            member.role === 'owner'
-                              ? 'bg-surface-container text-on-surface'
-                              : 'bg-surface-container text-secondary'
-                          }`}
-                        >
-                          {member.role === 'owner'
-                            ? t('owner', 'মালিক')
-                            : t('receptionist', 'রিসেপশনিস্ট')}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3 text-xs text-on-surface">
-                        {member.role === 'owner'
-                          ? t(
-                              'Full Master Admin • Reports • Audit Logs',
-                              'সম্পূর্ণ প্রশাসক • রিপোর্ট • অডিট লগ',
-                            )
-                          : t(
-                              'Token Issuance • Patient Intake • Queue Call',
-                              'টোকেন ইস্যু • রোগী নিবন্ধন • সিরিয়াল কল',
-                            )}
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-primary text-xs font-medium">
+                        </td>
+                        <td className="py-3.5 px-3">
                           <span
-                            className="w-2 h-2 rounded-full bg-primary"
-                            aria-hidden="true"
-                          />
-                          {member.added
-                            ? t('Added', 'যুক্ত হয়েছে')
-                            : t('Already linked', 'ইতিমধ্যেই যুক্ত')}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right text-xs text-on-surface-variant">
-                        {t('Active', 'সক্রিয়')}
-                      </td>
-                    </tr>
-                  ))}
+                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                              member.role === 'owner'
+                                ? 'bg-surface-container text-on-surface'
+                                : 'bg-surface-container text-secondary'
+                            }`}
+                          >
+                            {member.role === 'owner'
+                              ? t('owner', 'মালিক')
+                              : t('receptionist', 'রিসেপশনিস্ট')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3 text-xs text-on-surface">
+                          {member.role === 'owner'
+                            ? t(
+                                'Full Master Admin • Reports • Audit Logs',
+                                'সম্পূর্ণ প্রশাসক • রিপোর্ট • অডিট লগ',
+                              )
+                            : t(
+                                'Token Issuance • Patient Intake • Queue Call',
+                                'টোকেন ইস্যু • রোগী নিবন্ধন • সিরিয়াল কল',
+                              )}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-primary text-xs font-medium">
+                            <span
+                              className="w-2 h-2 rounded-full bg-primary"
+                              aria-hidden="true"
+                            />
+                            {member.added
+                              ? member.invited
+                                ? t('Invite sent', 'আমন্ত্রণ পাঠানো হয়েছে')
+                                : t('Added', 'যুক্ত হয়েছে')
+                              : t('Already added', 'ইতিমধ্যেই যুক্ত')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right text-xs text-on-surface-variant">
+                          {member.invited
+                            ? t('Pending', 'অপেক্ষমাণ')
+                            : t('Active', 'সক্রিয়')}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1763,25 +1792,25 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
             {linkedMembers.length > 0 ? (
               <p className="text-xs font-semibold text-primary">
                 {t(
-                  `Linked in This Session (${linkedMembers.length})`,
-                  `এই সেশনে যুক্ত হয়েছেন (${n(linkedMembers.length)})`,
+                  `Invited in This Session (${linkedMembers.length})`,
+                  `এই সেশনে আমন্ত্রিত হয়েছেন (${n(linkedMembers.length)})`,
                 )}
               </p>
             ) : null}
 
-            {/* Real BE-7 Owner-Only Invite Form */}
+            {/* Owner-Only Email Invite Form */}
             <div className="rounded-xl bg-surface-container-low/80 border border-outline-variant/25 p-5">
               <div className="mb-4">
                 <h3 className="font-display text-base font-semibold text-on-surface">
                   {t(
-                    'Link Existing Staff Account (Owner Only)',
-                    'স্টাফ একাউন্ট যুক্ত করুন (শুধু মালিক)',
+                    'Invite Staff Member by Email (Owner Only)',
+                    'ইমেইলে স্টাফ আমন্ত্রণ করুন (শুধু মালিক)',
                   )}
                 </h3>
                 <p className="text-xs text-on-surface-variant mt-0.5">
                   {t(
-                    'Ask your receptionist or co-owner to sign up, open Settings, and share their Staff Auth User UUID.',
-                    'রিসেপশনিস্ট বা সহ-মালিককে সাইন আপ করে সেটিংস থেকে ইউজার UUID শেয়ার করতে বলুন।',
+                    'Enter your receptionist or co-owner email address to grant chamber access. Existing users get instant access; new users receive an email invite.',
+                    'রিসেপশনিস্ট বা সহ-মালিকের ইমেইল দিন। আগে থেকে অ্যাকাউন্ট থাকলে সাথে সাথেই অ্যাক্সেস পাবেন, আর নতুন হলে ইমেইলে আমন্ত্রণ লিংক যাবে।',
                   )}
                 </p>
               </div>
@@ -1791,37 +1820,26 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
                 noValidate
                 className="space-y-4"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    id="settings-org-uuid"
-                    label={t('Target Organization UUID', 'চেম্বার UUID')}
-                    value={targetOrgId}
-                    onChange={(e) => {
-                      setTargetOrgId(e.target.value);
-                      setOrgIdError(null);
-                    }}
-                    placeholder="22222222-2222-4222-8222-222222222221"
-                    hint={t(
-                      'Auto-filled from your active chamber.',
-                      'আপনার সক্রিয় চেম্বার থেকে স্বয়ংক্রিয়ভাবে পূরণ হয়েছে।',
-                    )}
-                    error={orgIdError}
-                    disabled={submitting}
-                  />
-
+                <div className="max-w-xl">
                   <Input
                     ref={inviteInputRef}
-                    id="settings-member-uuid"
-                    label={t('Staff Auth User UUID', 'স্টাফ ইউজার UUID')}
-                    value={memberUserId}
+                    id="settings-member-email"
+                    type="email"
+                    autoComplete="email"
+                    label={t('Staff Email Address', 'স্টাফের ইমেইল ঠিকানা')}
+                    value={memberEmail}
                     onChange={(e) => {
-                      setMemberUserId(e.target.value);
+                      setMemberEmail(e.target.value);
                       setMemberError(null);
                     }}
-                    placeholder="00000000-0000-4000-8000-000000000000"
+                    placeholder="receptionist@chamber.com"
                     hint={t(
-                      'Paste the staff member UUID to grant role access.',
-                      'অ্যাক্সেস দিতে স্টাফ সদস্যের UUID দিন।',
+                      chamberName
+                        ? `Grants access to ${chamberName}.`
+                        : 'Grants access to your active chamber.',
+                      chamberName
+                        ? `${chamberName} চেম্বারে অ্যাক্সেস দেওয়া হবে।`
+                        : 'আপনার সক্রিয় চেম্বারে অ্যাক্সেস দেওয়া হবে।',
                     )}
                     error={memberError}
                     disabled={submitting}
@@ -1871,14 +1889,14 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
                     type="submit"
                     loading={submitting}
                     disabled={
-                      submitting || !targetOrgId.trim() || !memberUserId.trim()
+                      submitting || !targetOrgId.trim() || !memberEmail.trim()
                     }
                   >
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
                     <span>
                       {memberRole === 'owner'
                         ? t('Grant Owner Access', 'মালিক অ্যাক্সেস দিন')
-                        : t('Link Receptionist', 'রিসেপশনিস্ট যুক্ত করুন')}
+                        : t('Send Staff Invite', 'আমন্ত্রণ পাঠান')}
                     </span>
                   </Button>
                 </div>
@@ -2253,23 +2271,23 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
           title={
             pendingInvite?.role === 'owner'
               ? t(
-                  'Grant Owner access to this user?',
-                  'এই ব্যবহারকারীকে মালিকের অ্যাক্সেস দেবেন?',
+                  'Grant Owner access to this email?',
+                  'এই ইমেইলে মালিকের অ্যাক্সেস দেবেন?',
                 )
               : t(
-                  'Link receptionist to this chamber?',
-                  'এই চেম্বারে রিসেপশনিস্ট যুক্ত করবেন?',
+                  'Invite receptionist to this chamber?',
+                  'এই চেম্বারে রিসেপশনিস্ট আমন্ত্রণ করবেন?',
                 )
           }
           description={
             pendingInvite?.role === 'owner'
               ? t(
                   'Owner access grants full permission to invite other staff and inspect daily reports and audit logs.',
-                  'মালিক অ্যাক্সেস পেলে তিনি অন্যান্য স্টাফ যুক্ত করতে এবং দৈনিক রিপোর্ট ও অডিট লগ দেখতে পারবেন।',
+                  'মালিক অ্যাক্সেস পেলে তিনি অন্যান্য স্টাফ আমন্ত্রণ করতে এবং দৈনিক রিপোর্ট ও অডিট লগ দেখতে পারবেন।',
                 )
               : t(
-                  'This user will gain permission to manage live queue sessions and issue walk-in tokens for this chamber.',
-                  'এই ব্যবহারকারী চেম্বারের লাইভ কিউ পরিচালনা এবং নতুন টোকেন ইস্যু করার অনুমতি পাবেন।',
+                  'This staff member will gain permission to manage live queue sessions and issue walk-in tokens for this chamber.',
+                  'এই স্টাফ সদস্য চেম্বারের লাইভ কিউ পরিচালনা এবং নতুন টোকেন ইস্যু করার অনুমতি পাবেন।',
                 )
           }
           footer={
@@ -2296,7 +2314,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
               >
                 {pendingInvite?.role === 'owner'
                   ? t('Confirm Owner Access', 'মালিক অ্যাক্সেস নিশ্চিত করুন')
-                  : t('Confirm Link', 'যুক্ত করা নিশ্চিত করুন')}
+                  : t('Confirm Invite', 'আমন্ত্রণ নিশ্চিত করুন')}
               </Button>
             </>
           }
@@ -2311,8 +2329,8 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
                   />
                   <span>
                     {t(
-                      'Verify the Staff Auth User UUID carefully before granting owner privileges.',
-                      'মালিকের অধিকার দেওয়ার আগে স্টাফ ইউজার UUID ভালোভাবে যাচাই করে নিন।',
+                      'Verify the email address carefully before granting owner privileges.',
+                      'মালিকের অধিকার দেওয়ার আগে ইমেইল ঠিকানা ভালোভাবে যাচাই করে নিন।',
                     )}
                   </span>
                 </div>
@@ -2320,10 +2338,10 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
               <dl className="space-y-1.5 text-xs">
                 <div>
                   <dt className="text-on-surface-variant">
-                    {t('Staff User UUID', 'স্টাফ ইউজার UUID')}
+                    {t('Staff Email', 'স্টাফের ইমেইল')}
                   </dt>
-                  <dd className="font-mono font-semibold text-on-surface break-all">
-                    {pendingInvite.userId}
+                  <dd className="font-semibold text-on-surface break-all">
+                    {pendingInvite.email}
                   </dd>
                 </div>
                 <div>

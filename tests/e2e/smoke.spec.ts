@@ -450,10 +450,10 @@ test.describe('QueuePulse E2E — P1 Features (E2E-06 & E2E-09)', () => {
     // S10 Settings & Team Invite
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: /Chamber Settings/i })).toBeVisible();
-    await page.getByLabel(/Staff Auth User UUID/i).fill('22222222-2222-4222-8222-222222222222');
-    await page.getByRole('button', { name: /Link Receptionist/i }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Confirm Link' }).click();
-    await expect(page.getByText(/Linked user 22222222-2222-4222-8222-222222222222/)).toBeVisible();
+    await page.getByLabel(/Staff Email Address/i).fill('receptionist@karimclinic.bd');
+    await page.getByRole('button', { name: /Send Staff Invite/i }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm Invite' }).click();
+    await expect(page.getByText(/Invitation sent to receptionist@karimclinic\.bd/)).toBeVisible();
 
     // Owner Reports (real data, zero decorative charts)
     await page.goto('/reports');

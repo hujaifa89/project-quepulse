@@ -254,29 +254,31 @@ describe('P1 Features: Recall, Cancel, Undo (30s), Settings/Team Invite (S10), O
     expect(mountNode.textContent).toContain('7 min');
     expect(mountNode.textContent).toContain(org.id);
 
-    // Invite receptionist -> confirm dialog -> linked in session
+    // Invite receptionist by email -> confirm dialog -> invited in session
     const memberInput = mountNode.querySelector(
-      '#settings-member-uuid',
+      '#settings-member-email',
     ) as HTMLInputElement;
     const form = memberInput.closest('form')!;
-    const receptionistUuid = '22222222-2222-4222-8222-222222222222';
+    const receptionistEmail = 'receptionist@karimclinic.bd';
 
     await act(async () => {
-      setInputValue(memberInput, receptionistUuid);
+      setInputValue(memberInput, receptionistEmail);
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
 
     const dialog = mountNode.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Link receptionist to this chamber?');
-    const confirmLinkBtn = Array.from(dialog?.querySelectorAll('button') ?? []).find(
-      (b) => b.textContent?.includes('Confirm Link'),
+    expect(dialog?.textContent).toContain('Invite receptionist to this chamber?');
+    const confirmInviteBtn = Array.from(dialog?.querySelectorAll('button') ?? []).find(
+      (b) => b.textContent?.includes('Confirm Invite'),
     )!;
     await act(async () => {
-      confirmLinkBtn.click();
+      confirmInviteBtn.click();
     });
 
-    expect(mountNode.textContent).toContain(`Linked user ${receptionistUuid} as receptionist.`);
-    expect(mountNode.textContent).toContain('Linked in This Session (1)');
+    expect(mountNode.textContent).toContain(
+      `Invitation sent to ${receptionistEmail} as receptionist.`,
+    );
+    expect(mountNode.textContent).toContain('Invited in This Session (1)');
 
     // Owner role selection triggers elevated warning confirm dialog
     const ownerRoleBtn = Array.from(mountNode.querySelectorAll('button')).find(
@@ -285,13 +287,13 @@ describe('P1 Features: Recall, Cancel, Undo (30s), Settings/Team Invite (S10), O
     await act(async () => {
       ownerRoleBtn.click();
     });
-    const secondOwnerUuid = '33333333-3333-4333-8333-333333333333';
+    const secondOwnerEmail = 'coowner@karimclinic.bd';
     await act(async () => {
-      setInputValue(memberInput, secondOwnerUuid);
+      setInputValue(memberInput, secondOwnerEmail);
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     const ownerDialog = mountNode.querySelector('[role="dialog"]');
-    expect(ownerDialog?.textContent).toContain('Grant Owner access to this user?');
+    expect(ownerDialog?.textContent).toContain('Grant Owner access to this email?');
     const cancelOwnerBtn = Array.from(
       ownerDialog?.querySelectorAll('button') ?? [],
     ).find((b) => b.textContent?.trim() === 'Cancel')!;
@@ -318,11 +320,11 @@ describe('P1 Features: Recall, Cancel, Undo (30s), Settings/Team Invite (S10), O
       );
     });
     const memberInput2 = mountNode.querySelector(
-      '#settings-member-uuid',
+      '#settings-member-email',
     ) as HTMLInputElement;
     const form2 = memberInput2.closest('form')!;
     await act(async () => {
-      setInputValue(memberInput2, '44444444-4444-4444-8444-444444444444');
+      setInputValue(memberInput2, 'denied@karimclinic.bd');
       form2.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     const confirmDenied = Array.from(
