@@ -13,6 +13,7 @@ Apply migrations strictly in lexicographical order from `database/`:
 | 1 | `0001_core.sql` | `BEGIN ... COMMIT` | None (`DROP TRIGGER IF EXISTS` only on new triggers; zero `DROP TABLE`, `TRUNCATE`, `DELETE`, `DROP COLUMN`) | `ACCESS EXCLUSIVE` on newly created tables only (zero existing traffic lock) | Verified in `release-checklist.test.mjs` & `migration-smoke.test.mjs` |
 | 2 | `0002_advisor_fixes.sql` | `BEGIN ... COMMIT` | `DROP POLICY IF EXISTS` immediately replaced by `CREATE POLICY` inside same transaction on `public.profiles` | Brief `ACCESS EXCLUSIVE` on `profiles` during policy swap; `SHARE` lock on `queue_tokens`, `service_events`, `audit_logs` during `CREATE INDEX` | Safe on greenfield/low-traffic tables; if a live prod table exceeds ~100k rows, split `CREATE INDEX CONCURRENTLY` outside a transaction block |
 | 3 | `0003_p1_features.sql` | `BEGIN ... COMMIT` | None (`CREATE OR REPLACE FUNCTION/VIEW`, `REVOKE`/`GRANT`) | Brief metadata lock on views/routines; non-blocking to reads outside commit boundary | Verified in `p1-features.test.mjs` & `release-checklist.test.mjs` |
+| 4 | `0004_fix_greatest_expr.sql` | `BEGIN ... COMMIT` | None (`CREATE OR REPLACE FUNCTION`, `REVOKE`/`GRANT` only) | Brief routine metadata lock; replaces `pg_catalog.greatest(...)` with SQL `greatest(...)` in place | Verified in unit SQL keyword check & `release-checklist.test.mjs` |
 
 ### Pre-Push Gate Evidence (Local Sandbox Status)
 - **Static SQL, RLS, privilege-revocation, projection-whitelist, and migration-safety suite (`node --test database/tests/db/*.test.mjs`)**: Verified locally.
@@ -76,6 +77,9 @@ drop function if exists public.cancel_token(uuid, bigint, uuid);
 drop function if exists public.recall_token(uuid, bigint, uuid);
 commit;
 ```
+
+### Down Note — `0004_fix_greatest_expr.sql`
+Non-destructive function-body patch (`advance_queue`, `set_session_status`, `get_public_token_status`); no tables or data are altered. To revert, re-apply the prior function definitions from `0001_core.sql` inside a `BEGIN ... COMMIT` block (note: `greatest(...)` without `pg_catalog.` is required on PostgreSQL).
 
 ---
 

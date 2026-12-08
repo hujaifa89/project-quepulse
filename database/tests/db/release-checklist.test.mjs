@@ -7,12 +7,13 @@ const MIGRATIONS_DIR = path.resolve(process.cwd(), 'database/supabase/migrations
 const ROLLOUT_DOC_PATH = path.resolve(process.cwd(), 'database/docs/RELEASE-ROLLOUT.md');
 const CONFIG_TOML_PATH = path.resolve(process.cwd(), 'database/supabase/config.toml');
 
-test('DB-7 migration checklist: all migrations ordered 0001..0003, transactional, and free of DROP TABLE / TRUNCATE', () => {
+test('DB-7 migration checklist: all migrations ordered 0001..0004, transactional, and free of DROP TABLE / TRUNCATE', () => {
   const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
   assert.deepEqual(files, [
     '0001_core.sql',
     '0002_advisor_fixes.sql',
     '0003_p1_features.sql',
+    '0004_fix_greatest_expr.sql',
   ]);
 
   for (const file of files) {
@@ -27,7 +28,12 @@ test('DB-7 migration checklist: all migrations ordered 0001..0003, transactional
 
 test('DB-7 RELEASE-ROLLOUT.md documents every migration rollback, backup pg_dump, Auth URLs, and manual CLI steps', () => {
   const doc = fs.readFileSync(ROLLOUT_DOC_PATH, 'utf8');
-  for (const m of ['0001_core.sql', '0002_advisor_fixes.sql', '0003_p1_features.sql']) {
+  for (const m of [
+    '0001_core.sql',
+    '0002_advisor_fixes.sql',
+    '0003_p1_features.sql',
+    '0004_fix_greatest_expr.sql',
+  ]) {
     assert.match(doc, new RegExp(m.replace('.', '\\.')), `Missing ${m} in RELEASE-ROLLOUT.md`);
   }
   assert.match(doc, /pg_dump/i);
