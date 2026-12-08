@@ -78,3 +78,185 @@ export function saveStaffWorkspace(
     // Ignore storage quota / private-mode write errors cleanly
   }
 }
+
+export interface StoredSessionSchedule {
+  scheduledDate: string; // YYYY-MM-DD
+  scheduledTime?: string; // HH:mm (24h)
+  location?: string;
+}
+
+const SESSION_SCHEDULE_PREFIX = 'qp:session-schedule:';
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const;
+
+function toBnDigits(input: string): string {
+  return input.replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+}
+
+export function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+export function isValidTimeHHmm(value: string): boolean {
+  return TIME_HHMM_RE.test(value);
+}
+
+export function getLocalDateIso(
+  date: Date = new Date(),
+  timeZone = 'Asia/Dhaka',
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone: timeZone || 'Asia/Dhaka',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) {
+      const candidate = `${y}-${m}-${d}`;
+      if (isValidIsoDate(candidate)) return candidate;
+    }
+  } catch {
+    // Fallback below
+  }
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getLocalTimeHHmm(
+  date: Date = new Date(),
+  timeZone = 'Asia/Dhaka',
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: timeZone || 'Asia/Dhaka',
+    }).formatToParts(date);
+    const h = parts.find((p) => p.type === 'hour')?.value;
+    const min = parts.find((p) => p.type === 'minute')?.value;
+    if (h && min) {
+      const normalizedHour = h === '24' ? '00' : h;
+      const candidate = `${normalizedHour}:${min}`;
+      if (isValidTimeHHmm(candidate)) return candidate;
+    }
+  } catch {
+    // Fallback below
+  }
+  const h = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  return `${h}:${min}`;
+}
+
+export function addDaysIso(isoDate: string, days: number): string {
+  if (!isValidIsoDate(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const ny = dt.getUTCFullYear();
+  const nm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+export function formatScheduleTime12h(
+  hhmm: string | undefined | null,
+  isBn: boolean,
+): string | null {
+  if (!hhmm || !isValidTimeHHmm(hhmm)) return null;
+  const [hour24, minute] = hhmm.split(':').map(Number);
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  const paddedMin = String(minute).padStart(2, '0');
+  if (isBn) {
+    let period = 'রাত';
+    if (hour24 >= 5 && hour24 < 12) period = 'সকাল';
+    else if (hour24 >= 12 && hour24 < 16) period = 'দুপুর';
+    else if (hour24 >= 16 && hour24 < 18) period = 'বিকাল';
+    else if (hour24 >= 18 && hour24 < 20) period = 'সন্ধ্যা';
+    return `${period} ${toBnDigits(`${String(hour12).padStart(2, '0')}:${paddedMin}`)}`;
+  }
+  const meridiem = hour24 >= 12 ? 'PM' : 'AM';
+  return `${String(hour12).padStart(2, '0')}:${paddedMin} ${meridiem}`;
+}
+
+export function loadSessionSchedule(
+  sessionId: string,
+): StoredSessionSchedule | null {
+  if (typeof window === 'undefined' || !sessionId) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(
+      `${SESSION_SCHEDULE_PREFIX}${sessionId}`,
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSessionSchedule>;
+    if (
+      typeof parsed.scheduledDate !== 'string' ||
+      !isValidIsoDate(parsed.scheduledDate)
+    ) {
+      return null;
+    }
+    const scheduledTime =
+      typeof parsed.scheduledTime === 'string' &&
+      isValidTimeHHmm(parsed.scheduledTime)
+        ? parsed.scheduledTime
+        : undefined;
+    const location =
+      typeof parsed.location === 'string' && parsed.location.trim().length > 0
+        ? parsed.location.trim().slice(0, 120)
+        : undefined;
+    return {
+      scheduledDate: parsed.scheduledDate,
+      scheduledTime,
+      location,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveSessionSchedule(
+  sessionId: string,
+  schedule: StoredSessionSchedule,
+): void {
+  if (typeof window === 'undefined' || !sessionId) {
+    return;
+  }
+  if (!isValidIsoDate(schedule.scheduledDate)) {
+    return;
+  }
+  try {
+    const payload: StoredSessionSchedule = {
+      scheduledDate: schedule.scheduledDate,
+      scheduledTime:
+        schedule.scheduledTime && isValidTimeHHmm(schedule.scheduledTime)
+          ? schedule.scheduledTime
+          : undefined,
+      location:
+        schedule.location && schedule.location.trim().length > 0
+          ? schedule.location.trim().slice(0, 120)
+          : undefined,
+    };
+    window.localStorage.setItem(
+      `${SESSION_SCHEDULE_PREFIX}${sessionId}`,
+      JSON.stringify(payload),
+    );
+  } catch {
+    // Ignore storage quota / private-mode write errors cleanly
+  }
+}
+

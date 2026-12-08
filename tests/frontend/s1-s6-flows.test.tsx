@@ -345,10 +345,29 @@ describe('S1–S6 Screens: Auth Protection, Zod Forms, API Integration & Accessi
     const sessionNameInput = mountNode.querySelector(
       '#start-queue-session-name',
     ) as HTMLInputElement;
+    const sessionTimeInput = mountNode.querySelector(
+      '#start-queue-session-time',
+    ) as HTMLInputElement;
+    const sessionLocationInput = mountNode.querySelector(
+      '#start-queue-session-location',
+    ) as HTMLInputElement;
+    const tomorrowBtn = Array.from(dialog!.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Tomorrow',
+    );
+    expect(tomorrowBtn).toBeDefined();
+    expect(sessionTimeInput).not.toBeNull();
+    expect(sessionLocationInput).not.toBeNull();
+
     const dialogForm = sessionNameInput.closest('form')!;
 
     await act(async () => {
+      tomorrowBtn?.click();
       setInputValue(sessionNameInput, 'Morning Chamber');
+      setInputValue(sessionTimeInput, '09:30');
+      setInputValue(sessionLocationInput, 'Room 405, Uttara');
+    });
+
+    await act(async () => {
       dialogForm.dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true }),
       );
@@ -357,9 +376,47 @@ describe('S1–S6 Screens: Auth Protection, Zod Forms, API Integration & Accessi
     // Dialog closes and Active-Session Summary renders from getSessionState
     expect(mountNode.querySelector('[role="dialog"]')).toBeNull();
     expect(mountNode.textContent).toContain('Morning Chamber');
+    expect(mountNode.textContent).toContain('Tomorrow');
+    expect(mountNode.textContent).toContain('09:30 AM');
+    expect(mountNode.textContent).toContain('Room 405, Uttara');
     expect(mountNode.textContent).toContain('Open');
     expect(mountNode.textContent).toContain('Now Serving');
     expect(mountNode.textContent).toContain('Issue Token');
+
+    // Edit active session time & location via header button
+    const editScheduleBtn = Array.from(mountNode.querySelectorAll('button')).find(
+      (b) => b.textContent?.includes('Time & Location'),
+    );
+    expect(editScheduleBtn).toBeDefined();
+    await act(async () => {
+      editScheduleBtn?.click();
+    });
+    const editDialog = mountNode.querySelector('[role="dialog"]') as HTMLElement | null;
+    expect(editDialog).not.toBeNull();
+    const editAudit = await axe.run(editDialog!, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+    });
+    expect(editAudit.violations).toEqual([]);
+
+    const editTimeInput = editDialog!.querySelector(
+      '#edit-session-time',
+    ) as HTMLInputElement;
+    const editLocationInput = editDialog!.querySelector(
+      '#edit-session-location',
+    ) as HTMLInputElement;
+    const editForm = editTimeInput.closest('form')!;
+    await act(async () => {
+      setInputValue(editTimeInput, '10:15');
+      setInputValue(editLocationInput, 'Room 501, Banani');
+    });
+    await act(async () => {
+      editForm.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+    });
+    expect(mountNode.querySelector('[role="dialog"]')).toBeNull();
+    expect(mountNode.textContent).toContain('10:15 AM');
+    expect(mountNode.textContent).toContain('Room 501, Banani');
 
     const audit = await axe.run(mountNode, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },

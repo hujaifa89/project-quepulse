@@ -7,6 +7,7 @@ import {
   Clock,
   FileEdit,
   Loader2,
+  MapPin,
   MessageSquareText,
   RefreshCw,
   Stethoscope,
@@ -18,6 +19,16 @@ import type { SessionSnapshot } from '../../lib/contracts/common';
 import { OpenSessionInputSchema } from '../../lib/contracts/sessions';
 import type { StaffAuthState } from '../auth/useStaffAuth';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  addDaysIso,
+  formatScheduleTime12h,
+  getLocalDateIso,
+  getLocalTimeHHmm,
+  isValidIsoDate,
+  isValidTimeHHmm,
+  saveSessionSchedule,
+  type StoredSessionSchedule,
+} from './workspaceStorage';
 
 export interface StartQueueDialogProps {
   open: boolean;
@@ -28,7 +39,10 @@ export interface StartQueueDialogProps {
   defaultMinutes?: number;
   timezone?: string;
   auth: StaffAuthState;
-  onSessionStarted: (session: SessionSnapshot) => Promise<void> | void;
+  onSessionStarted: (
+    session: SessionSnapshot,
+    schedule?: StoredSessionSchedule,
+  ) => Promise<void> | void;
 }
 
 const SESSION_PRESETS = [
@@ -40,6 +54,7 @@ const SESSION_PRESETS = [
     valueBn: 'সকালের ওপিডি',
     slotEn: 'Morning Shift',
     slotBn: 'সকাল স্লট',
+    defaultTime: '09:00' as string | null,
   },
   {
     id: 'evening',
@@ -49,6 +64,7 @@ const SESSION_PRESETS = [
     valueBn: 'সন্ধ্যা চেম্বার',
     slotEn: 'Evening Shift',
     slotBn: 'সন্ধ্যা স্লট',
+    defaultTime: '17:00' as string | null,
   },
   {
     id: 'followup',
@@ -58,6 +74,7 @@ const SESSION_PRESETS = [
     valueBn: 'বিশেষজ্ঞ ফলো-আপ',
     slotEn: 'Follow-up Slot',
     slotBn: 'ফলো-আপ স্লট',
+    defaultTime: '11:00' as string | null,
   },
   {
     id: 'emergency',
@@ -67,6 +84,7 @@ const SESSION_PRESETS = [
     valueBn: 'জরুরি কনসাল্টেশন',
     slotEn: 'Priority Shift',
     slotBn: 'জরুরি স্লট',
+    defaultTime: null as string | null,
   },
 ] as const;
 
@@ -90,11 +108,20 @@ export function StartQueueDialog({
   );
   const [startingToken, setStartingToken] = useState('1');
   const [autoBroadcast, setAutoBroadcast] = useState(true);
+  const [scheduledDate, setScheduledDate] = useState<string>(() =>
+    getLocalDateIso(new Date(), timezone),
+  );
+  const [scheduledTime, setScheduledTime] = useState<string>(() =>
+    getLocalTimeHHmm(new Date(), timezone),
+  );
+  const [timeManuallyEdited, setTimeManuallyEdited] = useState(false);
+  const [location, setLocation] = useState<string>(() => orgLocation ?? '');
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     generateIdempotencyKey(),
   );
   const [submitting, setSubmitting] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -108,11 +135,17 @@ export function StartQueueDialog({
 
   useEffect(() => {
     if (open) {
+      const now = new Date();
       setNameError(null);
+      setScheduleError(null);
       setSubmitError(null);
+      setScheduledDate(getLocalDateIso(now, timezone));
+      setScheduledTime(getLocalTimeHHmm(now, timezone));
+      setTimeManuallyEdited(false);
+      setLocation(orgLocation ?? '');
       setIdempotencyKey(generateIdempotencyKey());
     }
-  }, [open]);
+  }, [open, timezone, orgLocation]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,35 +164,18 @@ export function StartQueueDialog({
     SESSION_PRESETS.find((p) => p.valueEn === name || p.valueBn === name) ??
     SESSION_PRESETS[1];
 
-  let todayFormatted = t('Today', 'আজ');
-  let startTimeFormatted = t('Immediate', 'তাৎক্ষণিক');
-  try {
-    const now = new Date();
-    const formattedDate = new Intl.DateTimeFormat(isBn ? 'bn-BD' : 'en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      timeZone: timezone || 'Asia/Dhaka',
-    }).format(now);
-    const formattedTime = new Intl.DateTimeFormat(isBn ? 'bn-BD' : 'en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: timezone || 'Asia/Dhaka',
-    }).format(now);
-    todayFormatted = t(`Today — ${formattedDate}`, `আজ — ${formattedDate}`);
-    startTimeFormatted = t(
-      `${formattedTime} (Immediate)`,
-      `${formattedTime} (এখনই শুরু)`,
-    );
-  } catch {
-    todayFormatted = t('Today', 'আজ');
-    startTimeFormatted = t('Immediate', 'তাৎক্ষণিক');
-  }
+  const todayIso = getLocalDateIso(new Date(), timezone);
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  const isToday = scheduledDate === todayIso;
+  const isTomorrow = scheduledDate === tomorrowIso;
+  const isAdvanceDate =
+    isValidIsoDate(scheduledDate) && scheduledDate > todayIso;
+  const formattedTimePreview = formatScheduleTime12h(scheduledTime, isBn);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNameError(null);
+    setScheduleError(null);
     setSubmitError(null);
 
     if (!orgId) {
@@ -184,13 +200,38 @@ export function StartQueueDialog({
       return;
     }
 
+    if (!isValidIsoDate(scheduledDate)) {
+      setScheduleError(
+        t('Please select a valid session date.', 'সঠিক তারিখ নির্বাচন করুন।'),
+      );
+      return;
+    }
+
+    const trimmedTime = scheduledTime.trim();
+    if (trimmedTime && !isValidTimeHHmm(trimmedTime)) {
+      setScheduleError(
+        t(
+          'Please select a valid start time.',
+          'সঠিক শুরুর সময় নির্বাচন করুন।',
+        ),
+      );
+      return;
+    }
+
+    const schedulePayload: StoredSessionSchedule = {
+      scheduledDate,
+      scheduledTime: trimmedTime || undefined,
+      location: location.trim().slice(0, 120) || undefined,
+    };
+
     setSubmitting(true);
     try {
       const res = await auth.apiClient.openSession(orgId, {
         name: parsed.data.name,
         idempotencyKey,
       });
-      await onSessionStarted(res.session);
+      saveSessionSchedule(res.session.id, schedulePayload);
+      await onSessionStarted(res.session, schedulePayload);
       onClose();
     } catch (err) {
       setSubmitError(
@@ -269,8 +310,8 @@ export function StartQueueDialog({
             className="text-xs sm:text-[13px] text-on-surface-variant leading-relaxed"
           >
             {t(
-              "Configure today's consultation slot to start issuing serial slips, activating counter displays, and notifying booked patients with estimated arrival times.",
-              'সিরিয়াল স্লিপ ইস্যু শুরু করতে, কাউন্টার ডিসপ্লে চালু করতে এবং রোগীদের আনুমানিক সময় জানাতে আজকের স্লট নির্ধারণ করুন।',
+              'Configure a consultation slot for today or schedule advance serials for tomorrow to start issuing slips and notifying booked patients.',
+              'আজকের অথবা আগামীকালের অগ্রিম সিরিয়াল স্লিপ ইস্যু শুরু করতে, ডিসপ্লে চালু করতে এবং রোগীদের সময় জানাতে স্লট নির্ধারণ করুন।',
             )}
           </p>
         </div>
@@ -355,6 +396,9 @@ export function StartQueueDialog({
                       setName(isBn ? preset.valueBn : preset.valueEn);
                       setNameError(null);
                       setIdempotencyKey(generateIdempotencyKey());
+                      if (!timeManuallyEdited && preset.defaultTime && isAdvanceDate) {
+                        setScheduledTime(preset.defaultTime);
+                      }
                     }}
                     className={`inline-flex items-center justify-center min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       active
@@ -369,68 +413,196 @@ export function StartQueueDialog({
             </div>
           </div>
 
-          {/* 2. Dual Column: Date & Scheduled Start */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-semibold text-on-surface">
-                  {t('Date', 'তারিখ')}
-                </span>
-                <span className="text-[11px] text-primary font-medium">
-                  {timezone}
-                </span>
-              </div>
-              <div className="h-12 px-3.5 bg-surface-container-low rounded-xl flex items-center justify-between text-on-surface">
-                <span className="truncate font-medium text-xs sm:text-sm">
-                  {todayFormatted}
-                </span>
-                <Calendar
-                  className="h-4 w-4 text-primary shrink-0"
-                  aria-hidden="true"
+          {/* 2. Dual Column: Editable Date & Scheduled Start Time */}
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
+                  <label
+                    htmlFor="start-queue-session-date"
+                    className="font-semibold text-on-surface inline-flex items-center gap-1.5"
+                  >
+                    <Calendar
+                      className="h-3.5 w-3.5 text-primary shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{t('Date', 'তারিখ')}</span>
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      aria-pressed={isToday}
+                      onClick={() => {
+                        setScheduledDate(todayIso);
+                        setScheduleError(null);
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                        isToday
+                          ? 'bg-primary-container text-on-primary'
+                          : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {t('Today', 'আজ')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      aria-pressed={isTomorrow}
+                      onClick={() => {
+                        setScheduledDate(tomorrowIso);
+                        setScheduleError(null);
+                        if (!timeManuallyEdited && activePreset.defaultTime) {
+                          setScheduledTime(activePreset.defaultTime);
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                        isTomorrow
+                          ? 'bg-primary-container text-on-primary'
+                          : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {t('Tomorrow', 'আগামীকাল')}
+                    </button>
+                  </div>
+                </div>
+                <input
+                  id="start-queue-session-date"
+                  type="date"
+                  value={scheduledDate}
+                  disabled={submitting}
+                  onChange={(e) => {
+                    setScheduledDate(e.target.value);
+                    setScheduleError(null);
+                  }}
+                  className="w-full h-12 px-3.5 bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary rounded-xl text-xs sm:text-sm font-medium text-on-surface tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
+                <p
+                  className={`text-[11px] leading-snug ${
+                    isAdvanceDate
+                      ? 'text-[#9A3412] font-medium'
+                      : 'text-on-surface-variant'
+                  }`}
+                >
+                  {isTomorrow
+                    ? t(
+                        'Advance serials for tomorrow',
+                        'আগামীকালের অগ্রিম সিরিয়াল',
+                      )
+                    : isAdvanceDate
+                      ? t(
+                          'Advance serials scheduled',
+                          'অগ্রিম সিরিয়ালের তারিখ নির্ধারিত',
+                        )
+                      : timezone}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
+                  <label
+                    htmlFor="start-queue-session-time"
+                    className="font-semibold text-on-surface inline-flex items-center gap-1.5"
+                  >
+                    <Clock
+                      className="h-3.5 w-3.5 text-primary shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{t('Start Time', 'শুরুর সময়')}</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setScheduledTime(getLocalTimeHHmm(new Date(), timezone));
+                      setTimeManuallyEdited(true);
+                      setScheduleError(null);
+                    }}
+                    className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {t('Now', 'এখনই')}
+                  </button>
+                </div>
+                <input
+                  id="start-queue-session-time"
+                  type="time"
+                  value={scheduledTime}
+                  disabled={submitting}
+                  onChange={(e) => {
+                    setScheduledTime(e.target.value);
+                    setTimeManuallyEdited(true);
+                    setScheduleError(null);
+                  }}
+                  className="w-full h-12 px-3.5 bg-surface-container-low focus:bg-surface-container-lowest border border-transparent focus:border-primary rounded-xl text-xs sm:text-sm font-medium text-on-surface tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-primary/50"
+                />
+                <p className="text-[11px] text-on-surface-variant truncate leading-snug">
+                  {formattedTimePreview
+                    ? `${formattedTimePreview} • ${
+                        isBn ? activePreset.slotBn : activePreset.slotEn
+                      }`
+                    : isBn
+                      ? activePreset.slotBn
+                      : activePreset.slotEn}
+                </p>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-semibold text-on-surface">
-                  {t('Start Time', 'শুরুর সময়')}
-                </span>
-                <span className="text-[11px] text-[#7C3F00] font-medium">
-                  {isBn ? activePreset.slotBn : activePreset.slotEn}
-                </span>
-              </div>
-              <div className="h-12 px-3.5 bg-surface-container-low rounded-xl flex items-center justify-between text-on-surface">
-                <span className="truncate font-medium text-xs sm:text-sm tabular-nums">
-                  {startTimeFormatted}
-                </span>
-                <Clock
-                  className="h-4 w-4 text-primary shrink-0"
-                  aria-hidden="true"
-                />
-              </div>
-            </div>
+            {scheduleError ? (
+              <p
+                role="alert"
+                className="flex items-center gap-1.5 text-xs font-medium text-[#B91C1C]"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{scheduleError}</span>
+              </p>
+            ) : null}
           </div>
 
-          {/* 3. Assigned Chamber / Doctor Roster Card */}
-          <div className="p-3.5 bg-surface-container-low rounded-xl flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center shrink-0">
-                <Stethoscope className="h-5 w-5" aria-hidden="true" />
+          {/* 3. Assigned Chamber & Editable Location Card */}
+          <div className="p-3.5 bg-surface-container-low rounded-xl space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center shrink-0">
+                  <Stethoscope className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-on-surface truncate">
+                    {orgName ?? t('Active Chamber', 'সক্রিয় চেম্বার')}
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant truncate">
+                    {t('Counter 1 Sync', 'কাউন্টার ১ সিঙ্ক')} • {timezone}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-on-surface truncate">
-                  {orgName ?? t('Active Chamber', 'সক্রিয় চেম্বার')}
-                </p>
-                <p className="text-[11px] text-on-surface-variant truncate">
-                  {orgLocation ? `${orgLocation} • ` : ''}
-                  {t('Counter 1 Sync', 'কাউন্টার ১ সিঙ্ক')} • {timezone}
-                </p>
-              </div>
+              <span className="px-2.5 py-1 bg-surface-container text-primary text-xs font-semibold rounded-md shrink-0">
+                {t('Assigned', 'নির্ধারিত')}
+              </span>
             </div>
-            <span className="px-2.5 py-1 bg-surface-container text-primary text-xs font-semibold rounded-md shrink-0">
-              {t('Assigned', 'নির্ধারিত')}
-            </span>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="start-queue-session-location"
+                className="text-[11px] font-semibold text-on-surface-variant inline-flex items-center gap-1"
+              >
+                <MapPin className="h-3 w-3 text-primary shrink-0" aria-hidden="true" />
+                <span>
+                  {t('Chamber / Room Location', 'চেম্বার / রুমের ঠিকানা')}
+                </span>
+              </label>
+              <input
+                id="start-queue-session-location"
+                type="text"
+                maxLength={120}
+                value={location}
+                disabled={submitting}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder={t(
+                  'e.g. Room 302, Dhanmondi Branch',
+                  'যেমন: রুম ৩০২, ধানমন্ডি শাখা',
+                )}
+                className="w-full h-10 px-3 bg-surface-container-lowest border border-outline-variant/30 focus:border-primary rounded-lg text-xs sm:text-[13px] font-medium text-on-surface placeholder:text-outline transition-all focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
           </div>
 
           {/* 4. Token Calibration: Starting Serial & Consultation Pace */}

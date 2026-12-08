@@ -14,6 +14,7 @@ import {
   MessageSquareText,
   Monitor,
   PauseCircle,
+  Pencil,
   Play,
   Plus,
   PlusCircle,
@@ -44,6 +45,7 @@ import { RequireStaffAuth } from '../auth/RequireStaffAuth';
 import type { StaffAuthState } from '../auth/useStaffAuth';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useQueueLive } from '../queue/useQueueLive';
+import { EditSessionScheduleDialog } from './EditSessionScheduleDialog';
 import { formatElapsedMmSs } from './LiveQueueScreen';
 import { StartQueueDialog } from './StartQueueDialog';
 import {
@@ -58,9 +60,15 @@ import {
   type StaffPatientIntake,
 } from './patientIntakeStorage';
 import {
+  addDaysIso,
+  formatScheduleTime12h,
+  getLocalDateIso,
+  loadSessionSchedule,
   loadStaffWorkspace,
+  saveSessionSchedule,
   saveStaffWorkspace,
   type StoredOrgSummary,
+  type StoredSessionSchedule,
 } from './workspaceStorage';
 
 export interface StaffDashboardScreenProps {
@@ -115,6 +123,9 @@ export function StaffDashboardScreen({
   const [skippedTokens, setSkippedTokens] = useState<TokenSnapshot[]>([]);
 
   const [startDialogOpen, setStartDialogOpen] = useState(false);
+  const [editScheduleOpen, setEditScheduleOpen] = useState(false);
+  const [sessionSchedule, setSessionSchedule] =
+    useState<StoredSessionSchedule | null>(null);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
   const [cancelConfirmToken, setCancelConfirmToken] =
@@ -214,6 +225,13 @@ export function StaffDashboardScreen({
     isStale,
   } = live.state;
 
+  const activeSessionKey = state?.session.id ?? null;
+  useEffect(() => {
+    setSessionSchedule(
+      activeSessionKey ? loadSessionSchedule(activeSessionKey) : null,
+    );
+  }, [activeSessionKey]);
+
   // Live 1s elapsed timer when someone is serving
   const servingStartedAt = state?.serving_token?.serving_started_at ?? null;
   const sessionStatus = state?.session.status ?? null;
@@ -281,10 +299,27 @@ export function StaffDashboardScreen({
     });
   };
 
-  const handleSessionStarted = async (session: SessionSnapshot) => {
+  const handleSessionStarted = async (
+    session: SessionSnapshot,
+    schedule?: StoredSessionSchedule,
+  ) => {
     setLastIssuedToken(null);
     setSkippedTokens([]);
     setManualSessionId(session.id);
+    if (schedule) {
+      saveSessionSchedule(session.id, schedule);
+      setSessionSchedule(schedule);
+      if (workspaceOrg) {
+        const nextOrg: StoredOrgSummary = {
+          ...workspaceOrg,
+          location: schedule.location,
+        };
+        setWorkspaceOrg(nextOrg);
+        persistWorkspace(nextOrg, session.id);
+      }
+    } else {
+      setSessionSchedule(loadSessionSchedule(session.id));
+    }
     if (session.id === trackedSessionId) {
       await live.refetch({ force: true, throwOnError: true });
     } else {
@@ -294,6 +329,26 @@ export function StaffDashboardScreen({
       t(
         `Started queue session "${session.name}".`,
         `"${session.name}" কিউ সেশন শুরু হয়েছে।`,
+      ),
+    );
+  };
+
+  const handleSaveSchedule = (next: StoredSessionSchedule) => {
+    if (!state) return;
+    saveSessionSchedule(state.session.id, next);
+    setSessionSchedule(next);
+    if (workspaceOrg) {
+      const nextOrg: StoredOrgSummary = {
+        ...workspaceOrg,
+        location: next.location,
+      };
+      setWorkspaceOrg(nextOrg);
+      persistWorkspace(nextOrg, state.session.id);
+    }
+    setNotice(
+      t(
+        'Session time and location updated.',
+        'সেশনের সময় ও ঠিকানা আপডেট হয়েছে।',
       ),
     );
   };
@@ -590,19 +645,57 @@ export function StaffDashboardScreen({
                       {state.session.name}
                     </h1>
                     <StatusBadge status={state.session.status} />
-                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                      {n(state.session.session_date)} • v{n(state.session.version)}
-                    </span>
+                    {(() => {
+                      const tz = state.org.timezone || 'Asia/Dhaka';
+                      const todayIso = getLocalDateIso(new Date(), tz);
+                      const tomorrowIso = addDaysIso(todayIso, 1);
+                      const displayDate =
+                        sessionSchedule?.scheduledDate ?? state.session.session_date;
+                      const displayTime = formatScheduleTime12h(
+                        sessionSchedule?.scheduledTime,
+                        isBn,
+                      );
+                      const isAdvance = displayDate > todayIso;
+                      return (
+                        <>
+                          {isAdvance ? (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
+                              {displayDate === tomorrowIso
+                                ? t('Tomorrow', 'আগামীকাল')
+                                : t('Advance', 'অগ্রিম')}
+                            </span>
+                          ) : null}
+                          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            {n(displayDate)}
+                            {displayTime ? ` • ${displayTime}` : ''} • v
+                            {n(state.session.version)}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                   <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
                     {state.org.name}
-                    {workspaceOrg?.location ? ` • ${workspaceOrg.location}` : ''}{' '}
+                    {(sessionSchedule?.location ?? workspaceOrg?.location)
+                      ? ` • ${sessionSchedule?.location ?? workspaceOrg?.location}`
+                      : ''}{' '}
                     • {t('Counter 1 Desk', 'কাউন্টার ১ ডেস্ক')}
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {state.session.status !== 'closed' ? (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => setEditScheduleOpen(true)}
+                    className="min-h-[40px] bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+                    <span>{t('Time & Location', 'সময় ও ঠিকানা')}</span>
+                  </button>
+                ) : null}
                 {state.session.status === 'open' ? (
                   <button
                     type="button"
@@ -1340,7 +1433,9 @@ export function StaffDashboardScreen({
                 {lastIssuedToken ? (
                   <TokenQrSlip
                     orgName={state.org.name}
-                    chamberLocation={workspaceOrg?.location}
+                    chamberLocation={
+                      sessionSchedule?.location ?? workspaceOrg?.location
+                    }
                     sessionName={state.session.name}
                     token={lastIssuedToken}
                     intake={intakes[lastIssuedToken.id] ?? null}
@@ -1598,6 +1693,24 @@ export function StaffDashboardScreen({
           auth={auth}
           onSessionStarted={handleSessionStarted}
         />
+
+        {/* Edit Active Session Time & Location */}
+        {state ? (
+          <EditSessionScheduleDialog
+            open={editScheduleOpen}
+            onClose={() => setEditScheduleOpen(false)}
+            sessionName={state.session.name}
+            initialDate={
+              sessionSchedule?.scheduledDate ?? state.session.session_date
+            }
+            initialTime={sessionSchedule?.scheduledTime}
+            initialLocation={
+              sessionSchedule?.location ?? workspaceOrg?.location ?? ''
+            }
+            timezone={state.org.timezone || 'Asia/Dhaka'}
+            onSave={handleSaveSchedule}
+          />
+        ) : null}
 
         {/* Close Session Confirmation */}
         <Dialog

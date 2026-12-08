@@ -68,7 +68,17 @@ import {
   type PatientVisitType,
   type StaffPatientIntake,
 } from './patientIntakeStorage';
-import { loadStaffWorkspace, saveStaffWorkspace } from './workspaceStorage';
+import { EditSessionScheduleDialog } from './EditSessionScheduleDialog';
+import {
+  addDaysIso,
+  formatScheduleTime12h,
+  getLocalDateIso,
+  loadSessionSchedule,
+  loadStaffWorkspace,
+  saveSessionSchedule,
+  saveStaffWorkspace,
+  type StoredSessionSchedule,
+} from './workspaceStorage';
 
 export interface LiveQueueScreenProps {
   sessionId: string;
@@ -221,9 +231,46 @@ export function LiveQueueScreen({
     Record<string, { signature: string; key: string }>
   >({});
 
+  const [editScheduleOpen, setEditScheduleOpen] = useState(false);
+  const [sessionSchedule, setSessionSchedule] =
+    useState<StoredSessionSchedule | null>(() => loadSessionSchedule(sessionId));
+  const [locationOverride, setLocationOverride] = useState<string | undefined>(
+    undefined,
+  );
+
   const userId = auth.user?.id ?? null;
   const workspaceOrg = userId ? loadStaffWorkspace(userId).org : null;
-  const chamberLocation = workspaceOrg?.location;
+  const chamberLocation =
+    sessionSchedule?.location ?? locationOverride ?? workspaceOrg?.location;
+
+  useEffect(() => {
+    setSessionSchedule(loadSessionSchedule(sessionId));
+    setLocationOverride(undefined);
+  }, [sessionId]);
+
+  const handleSaveSchedule = useCallback(
+    (next: StoredSessionSchedule) => {
+      saveSessionSchedule(sessionId, next);
+      setSessionSchedule(next);
+      setLocationOverride(next.location);
+      if (userId) {
+        const saved = loadStaffWorkspace(userId);
+        if (saved.org) {
+          saveStaffWorkspace(userId, {
+            org: { ...saved.org, location: next.location },
+            activeSessionId: saved.activeSessionId,
+          });
+        }
+      }
+      setNotice(
+        t(
+          'Session time and location updated.',
+          'সেশনের সময় ও ঠিকানা আপডেট হয়েছে।',
+        ),
+      );
+    },
+    [sessionId, userId, t],
+  );
 
   useEffect(() => {
     return () => {
@@ -894,6 +941,21 @@ export function LiveQueueScreen({
                               : t('Session Active', 'সক্রিয় সেশন')}
                         </span>
                         <StatusBadge status={state.session.status} />
+                        {(() => {
+                          const todayIso = getLocalDateIso(new Date(), timezone);
+                          const tomorrowIso = addDaysIso(todayIso, 1);
+                          const displayDate =
+                            sessionSchedule?.scheduledDate ??
+                            state.session.session_date;
+                          if (displayDate <= todayIso) return null;
+                          return (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#9A3412] border border-[#FED7AA]">
+                              {displayDate === tomorrowIso
+                                ? t('Tomorrow', 'আগামীকাল')
+                                : t('Advance', 'অগ্রিম')}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <p className="text-xs text-on-surface-variant flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span className="truncate">{state.org.name}</span>
@@ -909,7 +971,18 @@ export function LiveQueueScreen({
                           •
                         </span>
                         <span className="font-mono text-xs tabular-nums">
-                          {state.session.session_date} · v{n(state.session.version)}
+                          {n(
+                            sessionSchedule?.scheduledDate ??
+                              state.session.session_date,
+                          )}
+                          {(() => {
+                            const formatted = formatScheduleTime12h(
+                              sessionSchedule?.scheduledTime,
+                              isBn,
+                            );
+                            return formatted ? ` • ${formatted}` : '';
+                          })()}{' '}
+                          · v{n(state.session.version)}
                         </span>
                       </p>
                     </div>
@@ -917,6 +990,20 @@ export function LiveQueueScreen({
 
                   {/* Realtime Connection Status + Sync Clock + Operational Utilities */}
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    {!isClosed ? (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => setEditScheduleOpen(true)}
+                        className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <FileEdit
+                          className="h-3.5 w-3.5 text-primary shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{t('Time & Location', 'সময় ও ঠিকানা')}</span>
+                      </button>
+                    ) : null}
                     {!isClosed ? (
                       <div className="inline-flex items-center gap-2 bg-surface-container-low px-3 py-1 rounded-full">
                         <ConnectionBadge state={connection} />
@@ -1949,6 +2036,22 @@ export function LiveQueueScreen({
             </div>
           ) : null}
         </div>
+
+        {/* Edit Active Session Time & Location */}
+        {state ? (
+          <EditSessionScheduleDialog
+            open={editScheduleOpen}
+            onClose={() => setEditScheduleOpen(false)}
+            sessionName={state.session.name}
+            initialDate={
+              sessionSchedule?.scheduledDate ?? state.session.session_date
+            }
+            initialTime={sessionSchedule?.scheduledTime}
+            initialLocation={chamberLocation ?? ''}
+            timezone={timezone}
+            onSave={handleSaveSchedule}
+          />
+        ) : null}
 
         {/* S8 Printable Slip Success Sheet (outside print:hidden desk container) */}
         {state ? (
