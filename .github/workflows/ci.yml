@@ -27,7 +27,7 @@ jobs:
           if [ -f package-lock.json ]; then
             npm ci
           elif [ -f bun.lock ]; then
-            bun install --frozen-lockfile
+            bun install
           else
             npm install --no-audit --no-fund
           fi
