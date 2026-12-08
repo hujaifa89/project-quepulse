@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   Clock,
-  Lock,
   MapPin,
   MessageSquareDot,
   MessageSquareText,
@@ -19,7 +18,11 @@ import { CreateOrgInputSchema } from '../../lib/contracts/orgs';
 import { RequireStaffAuth } from '../auth/RequireStaffAuth';
 import type { StaffAuthState } from '../auth/useStaffAuth';
 import { useLanguage } from '../i18n/LanguageContext';
-import { loadStaffWorkspace, saveStaffWorkspace } from './workspaceStorage';
+import {
+  CHAMBER_TIMEZONE_OPTIONS,
+  loadStaffWorkspace,
+  saveStaffWorkspace,
+} from './workspaceStorage';
 
 export interface OnboardingScreenProps {
   auth: StaffAuthState;
@@ -92,7 +95,7 @@ export function OnboardingScreen({ auth, onNavigate }: OnboardingScreenProps) {
   const [location, setLocation] = useState('');
   const [specialtyId, setSpecialtyId] = useState<string>('Medicine');
   const [customSpecialty, setCustomSpecialty] = useState('');
-  const [timezone] = useState('Asia/Dhaka');
+  const [timezone, setTimezone] = useState('Asia/Dhaka');
   const [defaultMinutes, setDefaultMinutes] = useState(7);
   const [nearTurnThreshold, setNearTurnThreshold] = useState(3);
   const [submitting, setSubmitting] = useState(false);
@@ -413,26 +416,43 @@ export function OnboardingScreen({ auth, onNavigate }: OnboardingScreenProps) {
                 {/* Timezone */}
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[15px] font-semibold text-on-surface">
+                    <label
+                      htmlFor="onboarding-timezone"
+                      className="text-[15px] font-semibold text-on-surface"
+                    >
                       {t('Timezone', 'সময় অঞ্চল')}
-                    </span>
+                    </label>
                     <span className="inline-flex items-center gap-1 text-[13px] font-medium text-primary">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('Standard', 'নির্ধারিত')}
+                      {t('Editable', 'পরিবর্তনযোগ্য')}
                     </span>
                   </div>
-                  <div className="h-12 px-3.5 bg-surface-container-low flex items-center justify-between rounded-lg">
-                    <span className="text-sm font-medium text-on-surface">
-                      {t(
-                        'Asia/Dhaka (GMT+6:00) — Dhaka Standard Time',
-                        'Asia/Dhaka (GMT+৬:০০) — বাংলাদেশ স্ট্যান্ডার্ড সময়',
-                      )}
-                    </span>
-                    <Lock
-                      className="h-4 w-4 text-on-surface-variant shrink-0"
-                      aria-hidden="true"
-                    />
-                  </div>
+                  <select
+                    id="onboarding-timezone"
+                    value={timezone}
+                    disabled={submitting}
+                    onChange={(e) => {
+                      setTimezone(e.target.value);
+                      if (fieldErrors.timezone) {
+                        setFieldErrors((prev) => ({ ...prev, timezone: undefined }));
+                      }
+                    }}
+                    className="w-full h-12 px-3.5 rounded-lg border border-outline-variant/25 bg-surface-container-lowest text-sm font-medium text-on-surface transition-colors focus:bg-surface-container-low focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer disabled:opacity-60"
+                  >
+                    {CHAMBER_TIMEZONE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {t(opt.labelEn, opt.labelBn)}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.timezone ? (
+                    <p
+                      role="alert"
+                      className="text-xs font-medium text-[#B91C1C]"
+                    >
+                      {fieldErrors.timezone}
+                    </p>
+                  ) : null}
                   <p className="text-xs text-on-surface-variant">
                     {t(
                       'Ensures accurate SMS notifications and automatic daily queue tracking.',

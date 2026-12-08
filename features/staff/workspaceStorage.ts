@@ -22,6 +22,105 @@ export interface StoredOrgSummary {
   auto_cut?: boolean;
 }
 
+export interface TimezoneOption {
+  value: string;
+  labelEn: string;
+  labelBn: string;
+}
+
+export const CHAMBER_TIMEZONE_OPTIONS: readonly TimezoneOption[] = [
+  {
+    value: 'Asia/Dhaka',
+    labelEn: 'Asia/Dhaka (GMT+6:00) — Bangladesh',
+    labelBn: 'Asia/Dhaka (GMT+৬:০০) — বাংলাদেশ',
+  },
+  {
+    value: 'Asia/Kolkata',
+    labelEn: 'Asia/Kolkata (GMT+5:30) — India',
+    labelBn: 'Asia/Kolkata (GMT+৫:৩০) — ভারত',
+  },
+  {
+    value: 'Asia/Kathmandu',
+    labelEn: 'Asia/Kathmandu (GMT+5:45) — Nepal',
+    labelBn: 'Asia/Kathmandu (GMT+৫:৪৫) — নেপাল',
+  },
+  {
+    value: 'Asia/Karachi',
+    labelEn: 'Asia/Karachi (GMT+5:00) — Pakistan',
+    labelBn: 'Asia/Karachi (GMT+৫:০০) — পাকিস্তান',
+  },
+  {
+    value: 'Asia/Dubai',
+    labelEn: 'Asia/Dubai (GMT+4:00) — UAE',
+    labelBn: 'Asia/Dubai (GMT+৪:০০) — সংযুক্ত আরব আমিরাত',
+  },
+  {
+    value: 'Asia/Riyadh',
+    labelEn: 'Asia/Riyadh (GMT+3:00) — Saudi Arabia',
+    labelBn: 'Asia/Riyadh (GMT+৩:০০) — সৌদি আরব',
+  },
+  {
+    value: 'Asia/Yangon',
+    labelEn: 'Asia/Yangon (GMT+6:30) — Myanmar',
+    labelBn: 'Asia/Yangon (GMT+৬:৩০) — মিয়ানমার',
+  },
+  {
+    value: 'Asia/Bangkok',
+    labelEn: 'Asia/Bangkok (GMT+7:00) — Thailand',
+    labelBn: 'Asia/Bangkok (GMT+৭:০০) — থাইল্যান্ড',
+  },
+  {
+    value: 'Asia/Singapore',
+    labelEn: 'Asia/Singapore (GMT+8:00) — Singapore',
+    labelBn: 'Asia/Singapore (GMT+৮:০০) — সিঙ্গাপুর',
+  },
+  {
+    value: 'Asia/Kuala_Lumpur',
+    labelEn: 'Asia/Kuala_Lumpur (GMT+8:00) — Malaysia',
+    labelBn: 'Asia/Kuala_Lumpur (GMT+৮:০০) — মালয়েশিয়া',
+  },
+  {
+    value: 'Asia/Tokyo',
+    labelEn: 'Asia/Tokyo (GMT+9:00) — Japan',
+    labelBn: 'Asia/Tokyo (GMT+৯:০০) — জাপান',
+  },
+  {
+    value: 'Australia/Sydney',
+    labelEn: 'Australia/Sydney (GMT+10:00) — Australia',
+    labelBn: 'Australia/Sydney (GMT+১০:০০) — অস্ট্রেলিয়া',
+  },
+  {
+    value: 'Europe/London',
+    labelEn: 'Europe/London (GMT+0:00) — UK',
+    labelBn: 'Europe/London (GMT+০:০০) — যুক্তরাজ্য',
+  },
+  {
+    value: 'Europe/Berlin',
+    labelEn: 'Europe/Berlin (GMT+1:00) — Germany',
+    labelBn: 'Europe/Berlin (GMT+১:০০) — জার্মানি',
+  },
+  {
+    value: 'America/New_York',
+    labelEn: 'America/New_York (GMT-5:00) — US Eastern',
+    labelBn: 'America/New_York (GMT-৫:০০) — যুক্তরাষ্ট্র (পূর্ব)',
+  },
+  {
+    value: 'America/Chicago',
+    labelEn: 'America/Chicago (GMT-6:00) — US Central',
+    labelBn: 'America/Chicago (GMT-৬:০০) — যুক্তরাষ্ট্র (মধ্য)',
+  },
+  {
+    value: 'America/Los_Angeles',
+    labelEn: 'America/Los_Angeles (GMT-8:00) — US Pacific',
+    labelBn: 'America/Los_Angeles (GMT-৮:০০) — যুক্তরাষ্ট্র (পশ্চিম)',
+  },
+  {
+    value: 'UTC',
+    labelEn: 'UTC (GMT+0:00) — Coordinated Universal Time',
+    labelBn: 'UTC (GMT+০:০০) — সার্বজনীন সময়',
+  },
+] as const;
+
 export interface StaffWorkspaceState {
   org: StoredOrgSummary | null;
   activeSessionId: string | null;

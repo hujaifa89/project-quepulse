@@ -194,6 +194,10 @@ export function StaffDashboardScreen({
       const prev = userId ? loadStaffWorkspace(userId).org : null;
       const merged: StoredOrgSummary = {
         ...next.org,
+        timezone:
+          prev?.id === next.org.id && prev.timezone
+            ? prev.timezone
+            : next.org.timezone,
         location: prev?.id === next.org.id ? prev.location : undefined,
         specialty: prev?.id === next.org.id ? prev.specialty : undefined,
       };
@@ -646,7 +650,10 @@ export function StaffDashboardScreen({
                     </h1>
                     <StatusBadge status={state.session.status} />
                     {(() => {
-                      const tz = state.org.timezone || 'Asia/Dhaka';
+                      const tz =
+                        workspaceOrg?.timezone ||
+                        state.org.timezone ||
+                        'Asia/Dhaka';
                       const todayIso = getLocalDateIso(new Date(), tz);
                       const tomorrowIso = addDaysIso(todayIso, 1);
                       const displayDate =
@@ -1707,7 +1714,9 @@ export function StaffDashboardScreen({
             initialLocation={
               sessionSchedule?.location ?? workspaceOrg?.location ?? ''
             }
-            timezone={state.org.timezone || 'Asia/Dhaka'}
+            timezone={
+              workspaceOrg?.timezone || state.org.timezone || 'Asia/Dhaka'
+            }
             onSave={handleSaveSchedule}
           />
         ) : null}

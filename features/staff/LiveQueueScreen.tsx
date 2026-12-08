@@ -773,7 +773,8 @@ export function LiveQueueScreen({
     : 0;
   const paceMinutes = state?.org.default_service_minutes ?? 7;
   const estRemainingMinutes = state ? state.waiting_count * paceMinutes : 0;
-  const timezone = state?.org.timezone ?? 'Asia/Dhaka';
+  const timezone =
+    workspaceOrg?.timezone || state?.org.timezone || 'Asia/Dhaka';
 
   const issuedAheadCount = (() => {
     if (!state || !issuedSheetToken) return null;

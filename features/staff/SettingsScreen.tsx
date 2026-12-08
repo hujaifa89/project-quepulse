@@ -7,11 +7,11 @@ import {
   Copy,
   FileBarChart2,
   Gauge,
+  Globe,
   Headphones,
   History,
   Hourglass,
   Info,
-  Lock,
   LogOut,
   MapPin,
   MessageSquare,
@@ -47,6 +47,7 @@ import { RequireStaffAuth } from '../auth/RequireStaffAuth';
 import type { StaffAuthState } from '../auth/useStaffAuth';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
+  CHAMBER_TIMEZONE_OPTIONS,
   loadStaffWorkspace,
   saveStaffWorkspace,
   type StoredOrgSummary,
@@ -129,6 +130,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
   const [consultantName, setConsultantName] = useState('');
   const [hotline, setHotline] = useState('');
   const [address, setAddress] = useState('');
+  const [timezone, setTimezone] = useState('Asia/Dhaka');
   const [specialties, setSpecialties] = useState<string[]>(DEFAULT_SPECIALTIES);
   const [addingSpecialty, setAddingSpecialty] = useState(false);
   const [newSpecialtyText, setNewSpecialtyText] = useState('');
@@ -187,6 +189,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
       setConsultantName('');
       setHotline('');
       setAddress('');
+      setTimezone('Asia/Dhaka');
       setSpecialties(DEFAULT_SPECIALTIES);
       setServiceMinutes(7);
       setAdaptivePace(true);
@@ -207,6 +210,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
     setConsultantName(org.consultant ?? org.specialty ?? '');
     setHotline(org.hotline ?? '');
     setAddress(org.location ?? '');
+    setTimezone(org.timezone || 'Asia/Dhaka');
     const rawSpecialties =
       org.specialties && org.specialties.length > 0
         ? org.specialties
@@ -280,6 +284,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
       specialty: specialties[0] ?? workspaceOrg.specialty,
       hotline: hotline.trim() || undefined,
       location: address.trim() || undefined,
+      timezone: timezone || workspaceOrg.timezone || 'Asia/Dhaka',
       specialties,
       default_service_minutes: serviceMinutes,
       near_turn_threshold: nearTurnThreshold,
@@ -544,7 +549,7 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
     address.trim() ||
     workspaceOrg?.location ||
     t('Chamber Reception • Dhaka', 'চেম্বার রিসেপশন • ঢাকা');
-  const displayTimezone = workspaceOrg?.timezone ?? 'Asia/Dhaka';
+  const displayTimezone = timezone || workspaceOrg?.timezone || 'Asia/Dhaka';
 
   const activeSmsTemplate =
     smsTemplateCustom ?? t(DEFAULT_SMS_TEMPLATE_EN, DEFAULT_SMS_TEMPLATE_BN);
@@ -874,19 +879,36 @@ export function SettingsScreen({ auth, onNavigate }: SettingsScreenProps) {
                     </div>
                   </div>
 
-                  {/* Standard Timezone (Locked) */}
+                  {/* Standard Timezone (Editable) */}
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-[13px] text-on-surface font-semibold">
+                    <label
+                      htmlFor="settings-timezone"
+                      className="text-[13px] text-on-surface font-semibold"
+                    >
                       {t('Standard Timezone', 'সময় অঞ্চল')}
-                    </span>
-                    <div className="h-12 px-3.5 bg-surface-container-low text-on-surface-variant text-sm rounded-lg border border-outline-variant/25 flex items-center justify-between">
-                      <span className="truncate font-mono text-xs font-medium text-on-surface">
-                        {displayTimezone} (GMT+6:00)
-                      </span>
-                      <Lock
-                        className="h-4 w-4 text-outline shrink-0"
+                    </label>
+                    <div className="relative">
+                      <Globe
+                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-primary"
                         aria-hidden="true"
                       />
+                      <select
+                        id="settings-timezone"
+                        value={displayTimezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                        className="h-12 pl-10 pr-8 w-full bg-surface-container-lowest text-on-surface text-xs sm:text-sm font-medium rounded-lg border border-outline-variant/35 shadow-2xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors cursor-pointer"
+                      >
+                        {!CHAMBER_TIMEZONE_OPTIONS.some(
+                          (opt) => opt.value === displayTimezone,
+                        ) ? (
+                          <option value={displayTimezone}>{displayTimezone}</option>
+                        ) : null}
+                        {CHAMBER_TIMEZONE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {t(opt.labelEn, opt.labelBn)}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>
