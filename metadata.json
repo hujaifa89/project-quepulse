@@ -1,0 +1,6 @@
+{
+  "name": "QueuePulse",
+  "description": "Smart Live Serial & Wait-Time Predictor SaaS for doctors' chambers and small clinics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

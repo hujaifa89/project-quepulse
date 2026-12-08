@@ -1,0 +1,275 @@
+{
+  "info": {
+    "_postman_id": "9f3b21c0-6d30-4c9a-9e2b-queuepulse01",
+    "name": "QueuePulse API (v1 - P0)",
+    "description": "Executable P0 Route Handler collection aligned with docs/API-CONTRACT.md (api-v1), with automated Postman test assertions and variable chaining.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "orgId", "value": "" },
+    { "key": "sessionId", "value": "" },
+    { "key": "expectedVersion", "value": "1" },
+    { "key": "publicCode", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health returns 200 ok=true', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.ok).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "Create Organization",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create Organization returns 201 owner org', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.org.role).to.eql('owner');",
+              "  pm.collectionVariables.set('orgId', body.org.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Dr. Karim's Chamber, Mirpur 10\",\n  \"timezone\": \"Asia/Dhaka\",\n  \"defaultServiceMinutes\": 7,\n  \"nearTurnThreshold\": 3\n}"
+        },
+        "url": "{{baseUrl}}/api/orgs"
+      }
+    },
+    {
+      "name": "Open Queue Session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Open Queue Session returns 201 or 200', function () {",
+              "  pm.expect([200, 201]).to.include(pm.response.code);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('sessionId', body.session.id);",
+              "  pm.collectionVariables.set('expectedVersion', String(body.session.version));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Evening Chamber\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/orgs/{{orgId}}/sessions"
+      }
+    },
+    {
+      "name": "Issue Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Issue Token returns token + public_code', function () {",
+              "  pm.expect([200, 201]).to.include(pm.response.code);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.token.public_code).to.match(/^[0-9a-f]{32}$/);",
+              "  pm.collectionVariables.set('expectedVersion', String(body.session.version));",
+              "  pm.collectionVariables.set('publicCode', body.token.public_code);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"label\": \"Walk-in\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/tokens"
+      }
+    },
+    {
+      "name": "Advance Queue (Complete / Next)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advance Queue (complete) updates version', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('expectedVersion', String(body.session.version));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"complete\",\n  \"expectedVersion\": {{expectedVersion}},\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"reason\": null\n}"
+        },
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/advance"
+      }
+    },
+    {
+      "name": "Advance Queue (Skip)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advance Queue (skip) updates version', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('expectedVersion', String(body.session.version));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"skip\",\n  \"expectedVersion\": {{expectedVersion}},\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"reason\": \"No response\"\n}"
+        },
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/advance"
+      }
+    },
+    {
+      "name": "Set Session Status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Set Session Status returns updated session', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('expectedVersion', String(body.session.version));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"paused\",\n  \"expectedVersion\": {{expectedVersion}},\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/status"
+      }
+    },
+    {
+      "name": "Get Session State",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Get Session State returns org, session, waiting list', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.org).to.be.an('object');",
+              "  pm.expect(body.session.id).to.eql(pm.collectionVariables.get('sessionId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/sessions/{{sessionId}}/state"
+      }
+    },
+    {
+      "name": "Get Public Token Status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Get Public Token Status returns strict 16-key projection + security headers', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.response.to.have.header('X-Robots-Tag');",
+              "  pm.response.to.have.header('Referrer-Policy', 'no-referrer');",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.found).to.eql(true);",
+              "  pm.expect(Object.keys(body).length).to.eql(16);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/public/token/{{publicCode}}"
+      }
+    }
+  ]
+}

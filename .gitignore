@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+dist-server/
+.vercel/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+playwright-report/
+test-results/
+.playwright/
+backups/
+public/assets/aistudio/

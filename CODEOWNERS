@@ -1,0 +1,38 @@
+# QueuePulse Code Ownership (Aligned with Folder Boundary Contract)
+#
+# Frontend + Project Manager: MD Hujaifa Azad (@hujaifaazad)
+# Backend / API Engineer:     Abdullah Md. Galib (@abdullahgalib)
+# Database Engineer:          Sheek Md. Jannatul Hassan (@jannatulhassan)
+
+# Default & PM Governance
+*                               @hujaifaazad
+
+# Frontend Surface
+/app/page.tsx                   @hujaifaazad
+/app/(public)/                  @hujaifaazad
+/app/(staff)/                   @hujaifaazad
+/components/                    @hujaifaazad
+/features/                      @hujaifaazad
+/design/                        @hujaifaazad
+/src/                           @hujaifaazad
+/tests/e2e/                     @hujaifaazad
+/tests/frontend/                @hujaifaazad
+
+# Backend & Shared API Contracts
+/app/api/                       @abdullahgalib
+/lib/                           @abdullahgalib
+/middleware.ts                  @abdullahgalib
+/next.config.mjs                @abdullahgalib
+/postman/                       @abdullahgalib
+/tests/api/                     @abdullahgalib
+/tests/unit/                    @abdullahgalib
+
+# Database Migrations, Types & Runbooks
+/database/                      @jannatulhassan
+
+# Shared Docs & CI (Co-reviewed by PM + Backend + DB)
+/docs/API-CONTRACT.md           @abdullahgalib @hujaifaazad
+/docs/ERD.md                    @jannatulhassan @hujaifaazad
+/docs/TEST-RESULTS.md           @hujaifaazad @abdullahgalib @jannatulhassan
+/.github/                       @hujaifaazad
+/CODEOWNERS                     @hujaifaazad

@@ -1,0 +1,53 @@
+export const QUEUEPULSE_TOKENS = {
+  brand: {
+    name: 'QueuePulse',
+    tagline: 'Live chamber serial & wait-time estimator',
+    banglaSub: 'চেম্বার কিউ সিস্টেম',
+  },
+  colors: {
+    canvas: '#F8F9FF',
+    surface: '#FFFFFF',
+    surfaceSubtle: '#EFF4FF',
+    surfaceContainer: '#E6EEFF',
+    surfaceContainerHigh: '#DCE9FF',
+    surfaceContainerHighest: '#D5E3FC',
+    border: '#BDC9C6',
+    ink: '#0D1C2E',
+    inkMuted: '#3E4947',
+    primary: '#005C55',
+    primaryHover: '#0F766E',
+    primaryInk: '#FFFFFF',
+    primarySoft: '#EFF4FF',
+    primaryFixed: '#9CF2E8',
+    // Amber #D97706 is strictly reserved for serving / your-turn states
+    servingAccent: '#D97706',
+    servingInk: '#92400E',
+    servingSoft: '#FFFBEB',
+    secondary: '#904D00',
+    secondaryFixed: '#FFDCC3',
+    tertiary: '#005683',
+    tertiaryFixed: '#CCE5FF',
+    statusOpenInk: '#15803D',
+    statusOpenSoft: '#F0FDF4',
+    statusOpenBorder: '#BBF7D0',
+    statusPausedInk: '#334155',
+    statusPausedSoft: '#EFF4FF',
+    statusPausedBorder: '#CBD5E1',
+    statusDangerInk: '#BA1A1A',
+    statusDangerSoft: '#FFDAD6',
+    statusDangerBorder: '#FECACA',
+  },
+  fonts: {
+    display: '"Inter", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif',
+    body: '"Inter", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif',
+    bengali: '"Hind Siliguri", "Inter", ui-sans-serif, system-ui, sans-serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+  },
+  spacing: {
+    containerMaxPx: 1280,
+    touchMinPx: 48,
+    radiusPx: 12,
+  },
+} as const;
+
+export type QueuePulseTokens = typeof QUEUEPULSE_TOKENS;
